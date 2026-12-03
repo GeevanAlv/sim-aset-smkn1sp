@@ -168,8 +168,8 @@ const AsetTetapPage: React.FC = () => {
           tglPengadaan: scanData.tanggal || new Date().toISOString().split('T')[0],
           sumberDana: 'BOS',
           keterangan: `Daftar dari Scan Nota ${scanData.nomorNota || ''} | ${item.spesifikasi || ''}`.trim(),
-          kategoriId: kategoriList[0]?.value ?? 1,
-          ruanganId: ruanganList[0]?.value ?? 1,
+          kategoriId: kategoriList[0]?.id ?? 1,
+          ruanganId: ruanganList[0]?.id ?? 1,
         };
         await api.post('/api/aset-tetap', payload);
         berhasil++;
@@ -178,11 +178,11 @@ const AsetTetapPage: React.FC = () => {
       }
     }
     if (berhasil > 0) {
-      message.success(`✅ ${berhasil} aset berhasil didaftarkan ke Buku Induk KIB!`);
+      message.success(`${berhasil} aset berhasil didaftarkan ke Buku Induk KIB!`);
       fetchData();
     }
     if (gagal > 0) {
-      message.warning(`⚠️ ${gagal} item gagal didaftarkan. Silakan isi detail ruangan & kategori secara manual.`);
+      message.warning(`${gagal} item gagal didaftarkan. Silakan isi detail ruangan & kategori secara manual.`);
     }
     setIsScanNotaOpen(false);
   };

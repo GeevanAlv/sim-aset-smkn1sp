@@ -54,7 +54,7 @@ export interface ScanResultData {
 interface ScanNotaAiModalProps {
   open: boolean;
   onClose: () => void;
-  targetModule: 'PENGADAAN' | 'BHP';
+  targetModule: 'PENGADAAN' | 'BHP' | 'ASET' | 'aset';
   onApply: (data: ScanResultData) => void;
 }
 
