@@ -1,0 +1,215 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 0. MODUL AUTENTIKASI & MANAJEMEN USER
+// ==========================================
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  password  String   // bcrypt hash
+  nama      String
+  email     String?
+  role      String   @default("OPERATOR") // ADMIN, OPERATOR, VIEWER, TEKNISI
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// 1. MODUL MANAJEMEN REFERENSI (MASTER DATA)
+// ==========================================
+
+model Kategori {
+  id               Int      @id @default(autoincrement())
+  nama             String   @unique
+  deskripsi        String?
+  masaManfaatBulan Int      @default(48) // 0 = Tidak disusutkan (Tanah), 48 = 4 thn, 60 = 5 thn, 96 = 8 thn, 240 = 20 thn
+  aset             Aset[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Satuan {
+  id        Int      @id @default(autoincrement())
+  nama      String   @unique
+  bhp       Bhp[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PenanggungJawab {
+  id        Int       @id @default(autoincrement())
+  nip       String    @unique
+  nama      String
+  jabatan   String
+  ruangan   Ruangan[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+// ==========================================
+// 2. MODUL MANAJEMEN GEDUNG & RUANG
+// ==========================================
+
+model Gedung {
+  id           Int       @id @default(autoincrement())
+  kode         String    @unique
+  nama         String
+  jumlahLantai Int
+  luas         Float     // dalam meter persegi
+  ruangan      Ruangan[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Ruangan {
+  id                Int              @id @default(autoincrement())
+  kode              String           @unique
+  nama              String
+  tipe              String           // Lab, Kelas, Gudang, Kantor
+  kapasitas         Int
+  gedungId          Int
+  gedung            Gedung           @relation(fields: [gedungId], references: [id])
+  penanggungJawabId Int?
+  penanggungJawab   PenanggungJawab? @relation(fields: [penanggungJawabId], references: [id])
+  aset              Aset[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+}
+
+// ==========================================
+// 3. MODUL PENGADAAN BARANG
+// ==========================================
+
+model Pengadaan {
+  id           Int      @id @default(autoincrement())
+  nomor        String   @unique
+  tanggal      DateTime
+  namaBarang   String
+  qty          Int
+  estimasiHarga Float
+  unitPengaju  String
+  status       String   @default("Pending") // Pending, Disetujui, Ditolak, Selesai
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// ==========================================
+// 4. MODUL MANAJEMEN ASET TETAP (KIB)
+// ==========================================
+
+model Aset {
+  id           Int            @id @default(autoincrement())
+  kode         String         @unique // Kode registrasi barang
+  nama         String
+  kategoriId   Int
+  kategori     Kategori       @relation(fields: [kategoriId], references: [id])
+  ruanganId    Int
+  ruangan      Ruangan        @relation(fields: [ruanganId], references: [id])
+  tglPengadaan DateTime
+  harga        Float
+  kondisi      String         @default("Baik") // Baik, Rusak Ringan, Rusak Berat
+  qrCode       String?        @unique
+  foto         String?        // URL / path foto fisik aset
+  peminjaman   Peminjaman[]
+  pemeliharaan Pemeliharaan[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+// ==========================================
+// 5. MODUL BARANG HABIS PAKAI (BHP)
+// ==========================================
+
+model Bhp {
+  id           Int             @id @default(autoincrement())
+  kode         String          @unique
+  nama         String
+  satuanId     Int
+  satuan       Satuan          @relation(fields: [satuanId], references: [id])
+  stok         Int             @default(0)
+  stokMinimal  Int             @default(5)
+  transaksi    TransaksiBhp[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+model TransaksiBhp {
+  id          Int      @id @default(autoincrement())
+  jenis       String   // Masuk, Keluar
+  bhpId       Int
+  bhp         Bhp      @relation(fields: [bhpId], references: [id])
+  qty         Int
+  tanggal     DateTime @default(now())
+  unitPeminta String?  // Berlaku jika jenis = Keluar
+  keterangan  String?
+  createdAt   DateTime @default(now())
+}
+
+// ==========================================
+// 6. MODUL UTILISASI / PEMINJAMAN
+// ==========================================
+
+model Peminjaman {
+  id             Int       @id @default(autoincrement())
+  noTransaksi    String    @unique
+  peminjam       String
+  jabatanUnit    String?
+  asetId         Int
+  aset           Aset      @relation(fields: [asetId], references: [id])
+  waktuPinjam    DateTime
+  waktuKembali   DateTime? // Estimasi saat create, aktual saat return
+  tujuan         String
+  status         String    @default("Dipinjam") // Dipinjam, Selesai
+  kondisiKembali String?   // Kondisi saat dikembalikan
+  catatan        String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+// ==========================================
+// 7. MODUL PEMELIHARAAN / PERBAIKAN
+// ==========================================
+
+model Pemeliharaan {
+  id             Int      @id @default(autoincrement())
+  kodeTiket      String   @unique
+  asetId         Int
+  aset           Aset     @relation(fields: [asetId], references: [id])
+  pelapor        String
+  deskripsi      String
+  biaya          Float?
+  status         String   @default("Open") // Open, Proses, Selesai
+  catatanTeknisi String?
+  fotoKerusakan  String?  // Foto bukti saat dilaporkan
+  fotoPerbaikan  String?  // Foto setelah selesai diperbaiki
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ==========================================
+// 8. AUDIT TRAIL / LOG AKTIVITAS PENGGUNA
+// ==========================================
+
+model ActivityLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  username  String
+  namaUser  String
+  role      String
+  aksi      String   // LOGIN, TAMBAH, UBAH, HAPUS, LAPOR, PINJAM, KEMBALI
+  modul     String   // Autentikasi, Aset Tetap, BHP, Peminjaman, Pemeliharaan, Gedung & Ruangan, Data Master, User
+  detail    String
+  createdAt DateTime @default(now())
+}
